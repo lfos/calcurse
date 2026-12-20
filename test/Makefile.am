@@ -8,6 +8,7 @@ TESTS = \
 	io-004.sh \
 	io-005.sh \
 	io-006.sh \
+	io-007.sh \
 	todo-001.sh \
 	todo-002.sh \
 	todo-003.sh \

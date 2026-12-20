@@ -34,6 +34,7 @@
  *
  */
 
+#include <ctype.h>
 #include <unistd.h>
 #include <dirent.h>
 
@@ -143,22 +144,56 @@ void erase_note(char **note)
 	*note = NULL;
 }
 
-/* Read a serialized note file name from a stream and deserialize it. */
-void note_read(char *buffer, FILE * fp)
+/* Check whether a note file exists. */
+static int note_exists(const char *name)
 {
-	int i, c;
+	char *notepath;
+	int ret;
 
-	for (i = 0; i < MAX_NOTESIZ; i++) {
+	asprintf(&notepath, "%s%s", path_notes, name);
+	ret = (access(notepath, F_OK) == 0);
+	mem_free(notepath);
+
+	return ret;
+}
+
+/*
+ * Read a serialized note file name from a stream and deserialize it.
+ *
+ * Note file names are SHA1 hashes in hexadecimal representation. Versions of
+ * calcurse before 3.0.0 used random names of six alphanumeric characters
+ * instead; since an item description can just as well start with a six-letter
+ * word, such names are only accepted if the note file exists. The name is
+ * followed by a blank. If there is no note file name at the current position,
+ * the position is restored and 0 is returned, so that the text can be read as
+ * part of the item description.
+ */
+int note_read(char *buffer, FILE * fp)
+{
+	long pos = ftell(fp);
+	int len, c;
+
+	for (len = 0; len < MAX_NOTESIZ; len++) {
 		c = getc(fp);
-		if (c == ' ' || c == EOF) {
-			buffer[i] = '\0';
-			return;
-		}
-		buffer[i] = c;
+		if (c == EOF || !isalnum(c))
+			break;
+		buffer[len] = c;
+	}
+	if (len == MAX_NOTESIZ)
+		c = getc(fp);
+	buffer[len] = '\0';
+
+	if (c == ' ') {
+		if (len == MAX_NOTESIZ &&
+		    strspn(buffer, "0123456789abcdef") == MAX_NOTESIZ)
+			return 1;
+		if (len == 6 && note_exists(buffer))
+			return 1;
 	}
 
-	while ((c = getc(fp)) != ' ' && c != EOF) ;
-	buffer[MAX_NOTESIZ] = '\0';
+	buffer[0] = '\0';
+	fseek(fp, pos, SEEK_SET);
+	return 0;
 }
 
 /* Read the contents of a note file */

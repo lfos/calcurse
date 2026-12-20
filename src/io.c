@@ -716,8 +716,7 @@ void io_load_app(struct item_filter *filter)
 		}
 
 		/* Check if a note is attached to the item. */
-		if (c == '>') {
-			note_read(note, data_file);
+		if (c == '>' && note_read(note, data_file)) {
 			c = getc(data_file);
 			notep = note;
 		} else
@@ -802,9 +801,7 @@ void io_load_todo(struct item_filter *filter)
 		}
 		/* Now read the attached note, if any. */
 		c = getc(data_file);
-		if (c == '>') {
-			note_read(note, data_file);
-		} else {
+		if (c != '>' || !note_read(note, data_file)) {
 			note[0] = '\0';
 			ungetc(c, data_file);
 		}
